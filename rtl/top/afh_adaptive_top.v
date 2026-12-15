@@ -1,9 +1,6 @@
 `timescale 1ns/1ps
 
-// Complete post-FFT adaptive path:
-// FFT bins -> features -> QNN classification
-//                     -> channel quality -> hopset -> next channel
-// The 256-point FFT itself remains an external FPGA IP/block.
+// Nhánh thích nghi sau FFT: cùng một luồng feature đi vào QNN và bộ đánh giá kênh.
 module afh_adaptive_top #(
     parameter SAMPLE_WIDTH        = 16,
     parameter FEATURE_COUNT       = 256,
@@ -42,6 +39,7 @@ module afh_adaptive_top #(
     output wire                                      hopset_empty_o,
     output wire                                      hopset_degraded_o
 );
+    // Nhánh A: phân loại toàn bộ phổ bằng CNN INT8.
     afh_qnn_top #(
         .SAMPLE_WIDTH(SAMPLE_WIDTH),
         .FEATURE_COUNT(FEATURE_COUNT),
@@ -57,6 +55,7 @@ module afh_adaptive_top #(
         .dropped_frame_o(dropped_frame_o)
     );
 
+    // Nhánh B: theo dõi mức từng kênh và chọn kênh nhảy.
     channel_hopset_top #(
         .FEATURE_WIDTH(8), .CHANNEL_COUNT(CHANNEL_COUNT),
         .BINS_PER_CHANNEL(BINS_PER_CHANNEL),

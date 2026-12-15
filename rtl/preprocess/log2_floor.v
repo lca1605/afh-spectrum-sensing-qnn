@@ -1,8 +1,6 @@
 `timescale 1ns/1ps
 
-// Integer approximation of log2(x) using a leading-one detector.
-// log2(0) is encoded as zero and zero_o is asserted.
-// Throughput: one value per clock. Latency: one clock.
+// Tìm bit 1 cao nhất để tính floor(log2(x)); log2(0) được mã hóa bằng 0.
 module log2_floor #(
     parameter IN_WIDTH  = 33,
     parameter OUT_WIDTH = 6
@@ -16,6 +14,7 @@ module log2_floor #(
     output reg  [OUT_WIDTH-1:0] log2_o
 );
 
+    // Quét từ bit thấp lên cao; vị trí bit 1 cuối cùng là floor(log2).
     function [OUT_WIDTH-1:0] leading_one_index;
         input [IN_WIDTH-1:0] value;
         integer index;
@@ -28,6 +27,7 @@ module log2_floor #(
         end
     endfunction
 
+    // Đăng ký output để pipeline nhận một giá trị mới mỗi clock.
     always @(posedge clk) begin
         if (reset) begin
             valid_o <= 1'b0;

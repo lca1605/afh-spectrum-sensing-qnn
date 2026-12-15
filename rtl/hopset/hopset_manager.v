@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 
-// Generic hopset storage and seeded channel selector. Jammer-specific policy
-// stays outside: bit n of channel_enable_map_i enables channel n.
+// Lưu hopset và chọn kênh hợp lệ bằng điểm bắt đầu giả ngẫu nhiên từ LFSR.
 module hopset_manager #(
     parameter CHANNEL_COUNT = 16,
     parameter CHANNEL_INDEX_WIDTH = 4,
@@ -23,6 +22,7 @@ module hopset_manager #(
     output wire hopset_empty_o,
     output wire hopset_degraded_o
 );
+    // Trạng thái chọn kênh: LFSR, kênh hiện tại và kết quả tìm tổ hợp.
     reg [LFSR_WIDTH-1:0] lfsr;
     reg current_valid;
     reg selection_found;
@@ -31,11 +31,13 @@ module hopset_manager #(
     integer search_offset;
     integer candidate_index;
 
+    // Tap của LFSR 16 bit; seed 0 được thay bằng DEFAULT_SEED.
     wire lfsr_feedback = lfsr[LFSR_WIDTH-1] ^ lfsr[LFSR_WIDTH-3] ^
                          lfsr[LFSR_WIDTH-4] ^ lfsr[LFSR_WIDTH-6];
     assign hopset_empty_o = (active_count_o == 0);
     assign hopset_degraded_o = (active_count_o < MIN_ACTIVE_CHANNELS);
 
+    // Đếm số bit 1 trong active map để tạo cờ empty/degraded.
     always @* begin
         active_count_o = 0;
         for (channel_index = 0; channel_index < CHANNEL_COUNT;
@@ -43,6 +45,7 @@ module hopset_manager #(
             active_count_o = active_count_o + active_map_o[channel_index];
     end
 
+    // Tìm vòng từ vị trí LFSR và tránh lặp kênh nếu còn lựa chọn khác.
     always @* begin
         selection_found = 1'b0;
         selected_channel = 0;
@@ -59,6 +62,7 @@ module hopset_manager #(
         end
     end
 
+    // Ưu tiên cập nhật map; chỉ hop khi không có map update cùng clock.
     always @(posedge clk) begin
         if (reset) begin
             active_map_o <= {CHANNEL_COUNT{1'b1}};

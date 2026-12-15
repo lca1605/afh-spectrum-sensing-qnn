@@ -1,9 +1,6 @@
 `timescale 1ns/1ps
 
-// Applies a configurable affine transform and saturates to signed INT8:
-// q = saturate(((x - INPUT_OFFSET) * SCALE_NUM) >>> SCALE_SHIFT).
-// The parameters will later be replaced by values from QNN training.
-// Throughput: one value per clock. Latency: one clock.
+// Ánh xạ log-power sang INT8: saturate(((x-offset)*scale)>>shift).
 module affine_quantizer #(
     parameter IN_WIDTH     = 6,
     parameter OUT_WIDTH    = 8,
@@ -19,13 +16,16 @@ module affine_quantizer #(
     output reg signed [OUT_WIDTH-1:0] value_o
 );
 
+    // Biên biểu diễn của số signed OUT_WIDTH bit.
     localparam integer MAX_VALUE = (1 << (OUT_WIDTH - 1)) - 1;
     localparam integer MIN_VALUE = -(1 << (OUT_WIDTH - 1));
 
+    // Biến tạm integer giúp biểu thức scale dễ đọc và đủ độ rộng.
     integer centered_value;
     integer scaled_value;
     integer shifted_value;
 
+    // Tính affine rồi saturation; valid đi cùng dữ liệu qua một thanh ghi.
     always @(posedge clk) begin
         if (reset) begin
             valid_o <= 1'b0;

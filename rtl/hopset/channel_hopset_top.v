@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-// Feature-domain channel assessment connected directly to the hopset manager.
+// Nối bộ đánh giá chất lượng kênh với bộ lưu/chọn hopset.
 module channel_hopset_top #(
     parameter FEATURE_WIDTH       = 8,
     parameter CHANNEL_COUNT       = 16,
@@ -31,6 +31,7 @@ module channel_hopset_top #(
     output wire                                      hopset_empty_o,
     output wire                                      hopset_degraded_o
 );
+    // Phân tích một frame feature và phát candidate map mới.
     channel_quality_mapper #(
         .FEATURE_WIDTH(FEATURE_WIDTH),
         .CHANNEL_COUNT(CHANNEL_COUNT),
@@ -48,6 +49,7 @@ module channel_hopset_top #(
         .analysis_overrun_o(analysis_overrun_o)
     );
 
+    // Chốt candidate map và phục vụ các yêu cầu chọn kênh.
     hopset_manager #(
         .CHANNEL_COUNT(CHANNEL_COUNT),
         .CHANNEL_INDEX_WIDTH(CHANNEL_INDEX_WIDTH),

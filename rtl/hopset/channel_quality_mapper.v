@@ -1,11 +1,7 @@
 `timescale 1ns/1ps
 
-// Convert an ordered stream of spectral INT8 features into a channel map.
-// Contiguous BINS_PER_CHANNEL features form one RF channel.  The noise floor
-// is the average of the four quietest channel levels in each frame.
-//
-// This block deliberately performs only generic channel-quality tracking.
-// Jammer-specific policies can later mask or modify channel_enable_map_o.
+// Chia 256 feature thành 16 kênh, ước lượng noise floor và tạo bản đồ kênh tốt.
+// Hai bank cho phép thu frame mới trong khi phân tích frame trước.
 module channel_quality_mapper #(
     parameter FEATURE_WIDTH       = 8,
     parameter CHANNEL_COUNT       = 16,
@@ -28,24 +24,29 @@ module channel_quality_mapper #(
     output reg  [CHANNEL_COUNT*FEATURE_WIDTH-1:0]    channel_levels_o,
     output reg                                       analysis_overrun_o
 );
+    // Bộ thu: cộng BINS_PER_CHANNEL feature để lấy mức trung bình từng kênh.
     reg signed [ACC_WIDTH-1:0] channel_sum;
     integer bin_index;
     integer collect_channel;
     reg write_bank;
 
+    // Double buffer: một bank đang ghi, bank còn lại có thể đang phân tích.
     reg signed [FEATURE_WIDTH-1:0] level_bank_0 [0:CHANNEL_COUNT-1];
     reg signed [FEATURE_WIDTH-1:0] level_bank_1 [0:CHANNEL_COUNT-1];
 
+    // Bốn mức nhỏ nhất dùng để ước lượng noise floor của frame.
     reg signed [FEATURE_WIDTH-1:0] minimum_0;
     reg signed [FEATURE_WIDTH-1:0] minimum_1;
     reg signed [FEATURE_WIDTH-1:0] minimum_2;
     reg signed [FEATURE_WIDTH-1:0] minimum_3;
 
+    // Bộ phân tích duyệt một channel mỗi clock sau khi thu xong frame.
     reg analysis_busy;
     reg analysis_bank;
     reg signed [FEATURE_WIDTH-1:0] analysis_noise_floor;
     integer analysis_channel;
 
+    // Bộ đếm hysteresis độc lập cho việc loại và phục hồi từng kênh.
     reg [COUNTER_WIDTH-1:0] bad_count [0:CHANNEL_COUNT-1];
     reg [COUNTER_WIDTH-1:0] good_count [0:CHANNEL_COUNT-1];
 
@@ -60,6 +61,7 @@ module channel_quality_mapper #(
     integer current_level;
     integer current_floor;
 
+    // Một always duy nhất quản lý cả thu feature và phân tích bank hoàn chỉnh.
     always @(posedge clk) begin
         if (reset) begin
             channel_sum <= 0;

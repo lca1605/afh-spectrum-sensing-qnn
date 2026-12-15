@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 
-// Collect FEATURE_COUNT valid scalar features into one packed QNN frame.
-// Feature 0 occupies the least-significant FEATURE_WIDTH bits.
+// Gom FEATURE_COUNT feature hợp lệ thành một bus; feature 0 nằm ở các bit thấp.
 module feature_frame_buffer #(
     parameter FEATURE_WIDTH = 8,
     parameter FEATURE_COUNT = 256
@@ -11,16 +10,19 @@ module feature_frame_buffer #(
     output reg frame_valid_o,
     output reg [FEATURE_COUNT*FEATURE_WIDTH-1:0] frame_o
 );
+    // frame_work giữ các feature đã nhận; frame_next gồm cả feature hiện tại.
     localparam FRAME_WIDTH = FEATURE_COUNT * FEATURE_WIDTH;
     reg [FRAME_WIDTH-1:0] frame_work;
     reg [FRAME_WIDTH-1:0] frame_next;
     integer feature_index;
 
+    // Ghi feature mới vào đúng lát bit mà chưa thay đổi frame_work ngay lập tức.
     always @* begin
         frame_next = frame_work;
         frame_next[feature_index*FEATURE_WIDTH +: FEATURE_WIDTH] = feature_i;
     end
 
+    // Chỉ đếm valid; phát frame_valid một clock khi đủ FEATURE_COUNT phần tử.
     always @(posedge clk) begin
         if (reset) begin
             frame_work <= {FRAME_WIDTH{1'b0}};

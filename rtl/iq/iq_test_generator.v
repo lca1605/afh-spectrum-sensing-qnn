@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 
-// Deterministic 8-sample I/Q source for simulation and FPGA bring-up.
-// The samples approximate one turn around a circle and repeat forever.
+// Nguồn I/Q xác định gồm 8 điểm trên một vòng tròn, dùng cho mô phỏng/bring-up.
 module iq_test_generator #(
     parameter SAMPLE_WIDTH = 16,
     parameter AMPLITUDE    = 1000,
@@ -15,10 +14,12 @@ module iq_test_generator #(
     output reg signed [SAMPLE_WIDTH-1:0]  i_o,
     output reg signed [SAMPLE_WIDTH-1:0]  q_o
 );
+    // Chỉ số pha chọn một trong 8 cặp I/Q cố định.
     reg [2:0] phase_index;
 
     assign valid_o = enable_i;
 
+    // Bảng tra một chu kỳ sin/cos rời rạc, không cần ROM ngoài.
     always @* begin
         i_o = 0;
         q_o = 0;
@@ -34,6 +35,7 @@ module iq_test_generator #(
         endcase
     end
 
+    // Pha chỉ tiến khi downstream chấp nhận mẫu hiện tại.
     always @(posedge clk) begin
         if (reset) begin
             phase_index <= 3'd0;

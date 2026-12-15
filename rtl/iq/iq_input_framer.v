@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 
-// One-register I/Q input stage. It labels groups of FRAME_SAMPLES samples.
-// INDEX_WIDTH must be large enough to represent FRAME_SAMPLES-1.
+// Tầng đệm một mẫu, đánh số và đánh dấu đầu/cuối cho từng frame I/Q.
 module iq_input_framer #(
     parameter SAMPLE_WIDTH  = 16,
     parameter FRAME_SAMPLES = 256,
@@ -21,10 +20,13 @@ module iq_input_framer #(
     output reg                           frame_last_o,
     output reg [INDEX_WIDTH-1:0]         sample_index_o
 );
+    // Chỉ số của mẫu kế tiếp được chấp nhận trong frame hiện tại.
     reg [INDEX_WIDTH-1:0] write_index;
 
+    // Có thể nhận mẫu nếu thanh ghi output trống hoặc sẽ được tiêu thụ clock này.
     assign ready_o = !valid_o || ready_i;
 
+    // Chỉ tăng chỉ số khi một mẫu valid thực sự được nạp vào thanh ghi output.
     always @(posedge clk) begin
         if (reset) begin
             valid_o       <= 1'b0;

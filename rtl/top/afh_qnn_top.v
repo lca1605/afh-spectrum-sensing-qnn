@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 
-// Complete post-FFT path: FFT bins -> INT8 features -> 256-value frame -> QNN.
-// An FFT core is still an external block before this module.
+// Nhánh phân loại: FFT bin -> feature INT8 -> frame 256 phần tử -> CNN INT8.
 module afh_qnn_top #(
     parameter SAMPLE_WIDTH = 16,
     parameter FEATURE_COUNT = 256,
@@ -23,6 +22,7 @@ module afh_qnn_top #(
     output wire [31:0]                           latency_cycles_o,
     output reg                                   dropped_frame_o
 );
+    // Tạo một feature cho mỗi FFT bin và gom đủ 256 feature.
     qnn_frontend_top #(
         .SAMPLE_WIDTH(SAMPLE_WIDTH),
         .FEATURE_WIDTH(8),
@@ -37,6 +37,7 @@ module afh_qnn_top #(
         .frame_valid_o(frame_valid_o), .frame_o(frame_o)
     );
 
+    // Chỉ nhận frame khi core rảnh; top đầy đủ đảm bảo backpressure này.
     qnn_int8_core #(
         .FEATURE_COUNT(FEATURE_COUNT), .CLASS_COUNT(5),
         .FC_LANES(QNN_FC_LANES)
@@ -48,6 +49,7 @@ module afh_qnn_top #(
         .latency_cycles_o(latency_cycles_o)
     );
 
+    // Cờ chẩn đoán: frame tới đúng lúc classifier vẫn đang bận.
     always @(posedge clk) begin
         if (reset)
             dropped_frame_o <= 1'b0;

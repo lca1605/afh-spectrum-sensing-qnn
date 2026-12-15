@@ -1,8 +1,6 @@
 `timescale 1ns/1ps
 
-// Computes |X|^2 = Re(X)^2 + Im(X)^2.
-// Throughput: one complex sample per clock.
-// Latency: one clock.
+// Tính power = Re^2 + Im^2; nhận và xuất tối đa một mẫu mỗi clock.
 module complex_power #(
     parameter SAMPLE_WIDTH = 16,
     parameter POWER_WIDTH  = 2 * SAMPLE_WIDTH + 1
@@ -16,6 +14,7 @@ module complex_power #(
     output reg  [POWER_WIDTH-1:0]        power_o
 );
 
+    // Tích giữ dấu; square được xem là không dấu vì luôn không âm.
     wire signed [2*SAMPLE_WIDTH-1:0] re_product;
     wire signed [2*SAMPLE_WIDTH-1:0] im_product;
     wire        [2*SAMPLE_WIDTH-1:0] re_square;
@@ -26,6 +25,7 @@ module complex_power #(
     assign re_square  = re_product;
     assign im_square  = im_product;
 
+    // Thanh ghi valid và power tạo latency đúng một clock.
     always @(posedge clk) begin
         if (reset) begin
             valid_o <= 1'b0;

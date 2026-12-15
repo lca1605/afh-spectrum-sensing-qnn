@@ -1,10 +1,7 @@
 `timescale 1ns/1ps
 
-// Sequential 256-point radix-2 DIT FFT.
-// Inputs are stored in bit-reversed order so outputs are emitted in natural
-// frequency order. Butterflies keep the unnormalized FFT gain used by the
-// Python dataset. The 32-bit internal path holds growth; outputs saturate to
-// signed INT16. Twiddles are signed Q1.15 values packed as {real, imag}.
+// FFT radix-2 DIT 256 điểm, fixed-point, output theo thứ tự tần số tự nhiên.
+// Input được ghi theo thứ tự đảo bit; đường tính 32 bit giữ phần tăng biên độ.
 module fft256_fixed #(
     parameter SAMPLE_WIDTH = 16,
     parameter INTERNAL_WIDTH = 32
@@ -21,6 +18,7 @@ module fft256_fixed #(
     output reg [7:0]                          bin_index_o,
     output wire                               busy_o
 );
+    // FSM: nạp 256 mẫu, chạy 8 tầng butterfly, rồi phát 256 bin.
     localparam S_LOAD = 2'd0;
     localparam S_FFT  = 2'd1;
     localparam S_OUT  = 2'd2;
@@ -31,10 +29,12 @@ module fft256_fixed #(
     reg [6:0] butterfly_index;
     reg [7:0] output_index;
 
+    // RAM làm việc tại chỗ; mỗi butterfly đọc/ghi hai phần tử.
     reg signed [INTERNAL_WIDTH-1:0] data_re [0:255];
     reg signed [INTERNAL_WIDTH-1:0] data_im [0:255];
     reg [31:0] twiddle_mem [0:127];
 
+    // Chỉ số tổ hợp được suy ra từ stage_index và butterfly_index.
     integer half_size;
     integer group_size;
     integer group_number;
@@ -43,6 +43,7 @@ module fft256_fixed #(
     integer index_b;
     integer twiddle_index;
 
+    // Giá trị tạm của một butterfly; twiddle ở định dạng Q1.15.
     reg signed [15:0] twiddle_re;
     reg signed [15:0] twiddle_im;
     reg signed [INTERNAL_WIDTH-1:0] value_a_re;
@@ -56,6 +57,7 @@ module fft256_fixed #(
 
     integer reset_index;
 
+    // Đảo 8 bit địa chỉ để DIT FFT phát output theo natural order.
     function [7:0] bit_reverse8;
         input [7:0] value;
         integer bit_index;
@@ -65,6 +67,7 @@ module fft256_fixed #(
         end
     endfunction
 
+    // Giới hạn đường 32 bit về SAMPLE_WIDTH, tránh wrap-around.
     function signed [SAMPLE_WIDTH-1:0] saturate_output;
         input signed [INTERNAL_WIDTH-1:0] value;
         reg signed [INTERNAL_WIDTH-1:0] maximum_value;
@@ -81,11 +84,13 @@ module fft256_fixed #(
         end
     endfunction
 
+    // Hệ số sin/cos cố định, được tạo trước và nạp khi mô phỏng/tổng hợp.
     initial $readmemh("rtl/weights/fft256_twiddle_q15.mem", twiddle_mem);
 
     assign ready_o = (state == S_LOAD);
     assign busy_o = (state != S_LOAD) || (load_index != 0);
 
+    // Logic tổ hợp tính địa chỉ, tích phức và hai output butterfly.
     always @* begin
         half_size = 1 << stage_index;
         group_size = half_size << 1;
@@ -114,6 +119,7 @@ module fft256_fixed #(
         end
     end
 
+    // FSM tuần tự điều khiển nạp input, ghi butterfly và phát output.
     always @(posedge clk) begin
         if (reset) begin
             state <= S_LOAD;

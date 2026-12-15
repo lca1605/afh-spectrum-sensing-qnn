@@ -1,8 +1,7 @@
 `timescale 1ns/1ps
 
-// Sequential-frame INT8 CNN matching training/artifacts/afh5_int8.*.
-// Input feature 0 occupies frame_i[7:0]. Scores use the same class ordering:
-// 0=free, 1=normal, 2=tone, 3=sweep, 4=barrage.
+// CNN INT8 tuần tự, khớp artifact AFH5: Conv1 -> Conv2 -> FC -> argmax.
+// Thứ tự class: 0 free, 1 normal, 2 tone, 3 sweep, 4 barrage.
 module qnn_int8_core #(
     parameter FEATURE_COUNT = 256,
     parameter CLASS_COUNT = 5,
@@ -20,6 +19,7 @@ module qnn_int8_core #(
     output reg [CLASS_COUNT*8-1:0]               scores_o,
     output reg [31:0]                            latency_cycles_o
 );
+    // Kích thước mạng phải khớp checkpoint và các ROM trong rtl/weights.
     localparam CONV1_CHANNELS = 16;
     localparam CONV2_CHANNELS = 32;
     localparam KERNEL_SIZE = 3;
@@ -27,6 +27,7 @@ module qnn_int8_core #(
     localparam CONV2_VALUES = CONV2_CHANNELS * FEATURE_COUNT;
     localparam FC_INPUTS = CONV2_VALUES;
 
+    // Mỗi trạng thái xử lý tuần tự một tầng để giảm số bộ nhân phần cứng.
     localparam S_IDLE  = 3'd0;
     localparam S_LOAD  = 3'd1;
     localparam S_CONV1 = 3'd2;
@@ -35,12 +36,14 @@ module qnn_int8_core #(
 
 `include "rtl/weights/afh5_quant_params.vh"
 
+    // Activation RAM và bản sao frame input đang được xử lý.
     reg [2:0] state;
     reg [FEATURE_COUNT*8-1:0] frame_latched;
     reg signed [7:0] input_mem [0:FEATURE_COUNT-1];
     reg signed [7:0] conv1_mem [0:CONV1_VALUES-1];
     reg signed [7:0] conv2_mem [0:CONV2_VALUES-1];
 
+    // ROM trọng số INT8 và bias INT32 được export từ Python.
     reg signed [7:0] conv1_weight_mem [0:47];
     reg signed [31:0] conv1_bias_mem [0:15];
     reg signed [7:0] conv2_weight_mem [0:1535];
@@ -48,6 +51,7 @@ module qnn_int8_core #(
     reg signed [7:0] fc_weight_mem [0:40959];
     reg signed [31:0] fc_bias_mem [0:4];
 
+    // Bộ đếm vị trí/channel cho từng tầng và các vòng lặp tổ hợp.
     integer conv1_channel, conv1_position;
     integer conv2_channel, conv2_position;
     integer fc_class, fc_index, fc_lane;
@@ -55,6 +59,7 @@ module qnn_int8_core #(
     integer k1, input_position1;
     integer channel2, k2, input_position2;
 
+    // Accumulator rộng tránh tràn trước khi requantize về INT8.
     reg signed [63:0] conv1_acc_comb;
     reg signed [63:0] conv2_acc_comb;
     reg signed [7:0] conv1_value_comb;
@@ -66,6 +71,7 @@ module qnn_int8_core #(
     reg [2:0] best_class;
     reg [31:0] cycle_count;
 
+    // Nạp toàn bộ tham số mạng; thứ tự flatten phải khớp script export.
     initial begin
         $readmemh("rtl/weights/afh5_conv1_weight.mem", conv1_weight_mem);
         $readmemh("rtl/weights/afh5_conv1_bias.mem", conv1_bias_mem);
@@ -75,6 +81,7 @@ module qnn_int8_core #(
         $readmemh("rtl/weights/afh5_fc_bias.mem", fc_bias_mem);
     end
 
+    // Nhân hai INT8 có dấu, trả kết quả 16 bit.
     function signed [15:0] multiply_int8;
         input signed [7:0] left;
         input signed [7:0] right;
@@ -83,6 +90,7 @@ module qnn_int8_core #(
         end
     endfunction
 
+    // Chuẩn hóa feature thô bằng hệ số Q30 rồi saturation về INT8.
     function signed [7:0] normalize_feature;
         input signed [7:0] raw_value;
         reg signed [63:0] raw_extended;
@@ -104,6 +112,7 @@ module qnn_int8_core #(
         end
     endfunction
 
+    // Đổi accumulator sang scale của tầng sau; tùy chọn ReLU và saturation.
     function signed [7:0] requantize;
         input signed [63:0] accumulator;
         input signed [31:0] multiplier;
@@ -127,6 +136,7 @@ module qnn_int8_core #(
         end
     endfunction
 
+    // Một output Conv1: bias + kernel 3 điểm, padding bằng 0.
     always @* begin
         conv1_acc_comb = $signed(conv1_bias_mem[conv1_channel]);
         for (k1 = 0; k1 < KERNEL_SIZE; k1 = k1 + 1) begin
@@ -140,6 +150,7 @@ module qnn_int8_core #(
         conv1_value_comb = requantize(conv1_acc_comb, CONV1_MULT_Q, 1'b1);
     end
 
+    // Một output Conv2: cộng kernel của toàn bộ 16 channel đầu vào.
     always @* begin
         conv2_acc_comb = $signed(conv2_bias_mem[conv2_channel]);
         for (channel2 = 0; channel2 < CONV1_CHANNELS; channel2 = channel2 + 1) begin
@@ -155,6 +166,7 @@ module qnn_int8_core #(
         conv2_value_comb = requantize(conv2_acc_comb, CONV2_MULT_Q, 1'b1);
     end
 
+    // Cộng FC_LANES tích mỗi clock cho class hiện tại.
     always @* begin
         fc_acc_next = fc_acc;
         for (fc_lane = 0; fc_lane < FC_LANES; fc_lane = fc_lane + 1) begin
@@ -167,6 +179,7 @@ module qnn_int8_core #(
         fc_score_comb = requantize(fc_acc_next, FC_MULT_Q, 1'b0);
     end
 
+    // FSM chính: latch frame, chạy hai convolution, FC, argmax và phát done.
     always @(posedge clk) begin
         if (reset) begin
             state <= S_IDLE;

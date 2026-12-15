@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
-// Complete digital pipeline. Radio tuning/control remains outside this module.
-// I/Q -> framing -> 256-point FFT -> QNN + channel assessment -> hopset.
+// Top-level số hoàn chỉnh: I/Q -> FFT -> QNN và quản lý hopset.
+// Backpressure dừng nhận frame mới cho tới khi QNN xử lý xong frame hiện tại.
 module afh_full_top #(
     parameter SAMPLE_WIDTH = 16,
     parameter QNN_FC_LANES = 8
@@ -41,6 +41,7 @@ module afh_full_top #(
     output wire                          hopset_empty_o,
     output wire                          hopset_degraded_o
 );
+    // Luồng I/Q nội bộ giữa bộ chọn nguồn, framer và FFT.
     wire frontend_valid;
     wire frontend_iq_ready;
     wire frontend_ready;
@@ -54,12 +55,14 @@ module afh_full_top #(
     wire [2047:0] unused_frame;
     wire [127:0] unused_channel_levels;
 
+    // 1: cho phép nhận một frame mới; 0: chờ QNN hoàn tất frame trước.
     reg accept_frame;
 
     assign frontend_ready = fft_input_ready && accept_frame;
     assign iq_ready_o = frontend_iq_ready && accept_frame;
     assign system_busy_o = !accept_frame;
 
+    // Khóa input ngay sau mẫu cuối và mở lại khi QNN phát done.
     always @(posedge clk) begin
         if (reset)
             accept_frame <= 1'b1;
@@ -71,6 +74,7 @@ module afh_full_top #(
         end
     end
 
+    // Khối 1: chọn/tạo I/Q và gắn chỉ số 0..255 cho frame.
     iq_frontend_top #(
         .SAMPLE_WIDTH(SAMPLE_WIDTH), .FRAME_SAMPLES(256), .INDEX_WIDTH(8)
     ) input_path (
@@ -86,6 +90,7 @@ module afh_full_top #(
         .fft_sample_index_o(unused_sample_index)
     );
 
+    // Khối 2: biến 256 mẫu miền thời gian thành 256 FFT bin.
     fft256_fixed #(.SAMPLE_WIDTH(SAMPLE_WIDTH)) fft_core (
         .clk(clk), .reset(reset),
         .valid_i(frontend_valid && accept_frame), .ready_o(fft_input_ready),
@@ -94,6 +99,7 @@ module afh_full_top #(
         .bin_index_o(fft_bin_index_o), .busy_o()
     );
 
+    // Khối 3: dùng FFT bin cho QNN và đánh giá hopset song song.
     afh_adaptive_top #(
         .SAMPLE_WIDTH(SAMPLE_WIDTH), .FEATURE_COUNT(256),
         .CHANNEL_COUNT(16), .BINS_PER_CHANNEL(16),

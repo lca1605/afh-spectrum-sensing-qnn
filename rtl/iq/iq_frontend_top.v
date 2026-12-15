@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 
-// Select external I/Q or the built-in test source, then frame samples for FFT.
-// fft_* outputs are time-domain I/Q samples; an FFT still has to be connected.
+// Chọn nguồn I/Q ngoài hoặc bộ tạo thử, rồi đưa qua giao tiếp valid/ready tới FFT.
 module iq_frontend_top #(
     parameter SAMPLE_WIDTH  = 16,
     parameter FRAME_SAMPLES = 256,
@@ -23,23 +22,27 @@ module iq_frontend_top #(
     output wire                          fft_frame_last_o,
     output wire [INDEX_WIDTH-1:0]        fft_sample_index_o
 );
+    // Tín hiệu từ nguồn thử và tín hiệu sau bộ chọn 2:1.
     wire gen_valid, gen_ready;
     wire signed [SAMPLE_WIDTH-1:0] gen_i, gen_q;
     wire selected_valid, selected_ready;
     wire signed [SAMPLE_WIDTH-1:0] selected_i, selected_q;
 
+    // Multiplexer dữ liệu; ready chỉ trả về đúng nguồn đang được chọn.
     assign selected_valid = use_generator_i ? gen_valid : iq_valid_i;
     assign selected_i     = use_generator_i ? gen_i : iq_i_i;
     assign selected_q     = use_generator_i ? gen_q : iq_q_i;
     assign gen_ready      = use_generator_i && selected_ready;
     assign iq_ready_o     = !use_generator_i && selected_ready;
 
+    // Nguồn nội bộ có thể tắt hoàn toàn khi dùng I/Q ngoài.
     iq_test_generator #(.SAMPLE_WIDTH(SAMPLE_WIDTH)) generator (
         .clk(clk), .reset(reset),
         .enable_i(generator_enable_i && use_generator_i),
         .ready_i(gen_ready), .valid_o(gen_valid), .i_o(gen_i), .q_o(gen_q)
     );
 
+    // Tầng output giữ mẫu ổn định nếu FFT hạ ready.
     iq_input_framer #(
         .SAMPLE_WIDTH(SAMPLE_WIDTH), .FRAME_SAMPLES(FRAME_SAMPLES),
         .INDEX_WIDTH(INDEX_WIDTH)
