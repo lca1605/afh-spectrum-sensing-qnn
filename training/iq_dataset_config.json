@@ -1,0 +1,15 @@
+{
+  "seed": 2026,
+  "fft_size": 8,
+  "train_examples": 4096,
+  "val_examples": 1024,
+  "calibration_examples": 1024,
+  "noise_std_min": 80.0,
+  "noise_std_max": 400.0,
+  "tone_amplitude_min": 300.0,
+  "tone_amplitude_max": 3000.0,
+  "fractional_bin_offset_max": 0.2,
+  "input_offset": 16,
+  "scale_num": 8,
+  "scale_shift": 0
+}

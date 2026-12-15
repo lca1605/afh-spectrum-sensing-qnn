@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Questa / ModelSim generated files
+work/
+modelsim.ini
+transcript
+*.wlf
+*.log
+
+# Generated synthetic datasets (recreate with training scripts)
+training/data/
+
+# FPGA build outputs
+output_files/
+db/
+incremental_db/
+*.qws
+
+# Local editor settings
+.vscode/

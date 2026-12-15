@@ -1,0 +1,10 @@
+{
+  "examples": 5000,
+  "float_accuracy": 0.9374,
+  "int8_accuracy": 0.9258,
+  "accuracy_change": -0.011600000000000055,
+  "prediction_agreement": 0.9678,
+  "different_predictions": 161,
+  "mean_absolute_logit_error": 0.6063237009423795,
+  "max_absolute_logit_error": 5.792241134042797
+}

@@ -1,0 +1,24 @@
+{
+  "format": "symmetric_int8_weights_int32_bias",
+  "model_args": {
+    "input_length": 8,
+    "num_classes": 2,
+    "channels_1": 16,
+    "channels_2": 32,
+    "kernel_size": 3
+  },
+  "normalization": {
+    "mean": 26.244140625,
+    "std": 23.46845817565918
+  },
+  "scales": {
+    "input": 0.03833060377226101,
+    "conv1_weight": 0.0054859533084659125,
+    "conv1_output": 0.027684906336266225,
+    "conv2_weight": 0.0034607571410381886,
+    "conv2_output": 0.01925695787264606,
+    "fc_weight": 0.0017854209959976316,
+    "output": 0.06682478536771039
+  },
+  "calibration_examples": 1024
+}
