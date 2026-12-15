@@ -6,9 +6,9 @@ if {[file exists work]} {
 
 vlib work
 vmap work work
-vlog rtl/iq_test_generator.v
-vlog rtl/iq_input_framer.v
-vlog rtl/iq_frontend_top.v
+vlog rtl/iq/iq_test_generator.v
+vlog rtl/iq/iq_input_framer.v
+vlog rtl/iq/iq_frontend_top.v
 vlog tb/tb_iq_frontend.v
 vsim -voptargs=+acc work.tb_iq_frontend
 add wave -r sim:/tb_iq_frontend/*

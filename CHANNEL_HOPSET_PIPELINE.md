@@ -12,7 +12,7 @@ FFT bins
   -> hop_channel
 ```
 
-`rtl/afh_adaptive_top.v` connects the complete post-FFT path. The 256-point
+`rtl/top/afh_adaptive_top.v` connects the complete post-FFT path. The 256-point
 FFT itself remains external, as before.
 
 ## Default channel mapping

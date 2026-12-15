@@ -6,7 +6,7 @@ if {[file exists work]} {
 
 vlib work
 vmap work work
-vlog rtl/qnn_int8_core.v
+vlog rtl/qnn/qnn_int8_core.v
 vlog tb/tb_qnn_int8_core.v
 vsim -voptargs=+acc work.tb_qnn_int8_core
 add wave sim:/tb_qnn_int8_core/clk

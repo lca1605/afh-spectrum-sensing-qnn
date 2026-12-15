@@ -136,17 +136,17 @@ từng loại jammer. Chi tiết nằm trong `CHANNEL_HOPSET_PIPELINE.md` và `H
 
 ## Các file chính
 
-- `rtl/iq_frontend_top.v`: chọn I/Q ngoài hoặc bộ tạo thử, đóng frame 256 mẫu.
-- `rtl/fft256_fixed.v`: FFT radix-2 256 điểm, Q15 twiddle, đầu ra natural order.
-- `rtl/qnn_preprocess_top.v`: tính power, log2 và affine INT8.
-- `rtl/feature_frame_buffer.v`: gom 256 feature thành một frame.
-- `rtl/qnn_int8_core.v`: CNN INT8 và argmax.
-- `rtl/afh_qnn_top.v`: pipeline QNN từ đầu ra FFT.
-- `rtl/channel_quality_mapper.v`: đánh giá mức từng kênh và tạo enable map.
-- `rtl/hopset_manager.v`: lưu bản đồ kênh và chọn kênh nhảy tiếp theo.
-- `rtl/channel_hopset_top.v`: nối mapper với hopset manager.
-- `rtl/afh_adaptive_top.v`: top-level của toàn bộ phần sau FFT.
-- `rtl/afh_full_top.v`: top-level số hoàn chỉnh từ I/Q tới QNN và hopset.
+- `rtl/iq/iq_frontend_top.v`: chọn I/Q ngoài hoặc bộ tạo thử, đóng frame 256 mẫu.
+- `rtl/fft/fft256_fixed.v`: FFT radix-2 256 điểm, Q15 twiddle, đầu ra natural order.
+- `rtl/preprocess/qnn_preprocess_top.v`: tính power, log2 và affine INT8.
+- `rtl/preprocess/feature_frame_buffer.v`: gom 256 feature thành một frame.
+- `rtl/qnn/qnn_int8_core.v`: CNN INT8 và argmax.
+- `rtl/top/afh_qnn_top.v`: pipeline QNN từ đầu ra FFT.
+- `rtl/hopset/channel_quality_mapper.v`: đánh giá mức từng kênh và tạo enable map.
+- `rtl/hopset/hopset_manager.v`: lưu bản đồ kênh và chọn kênh nhảy tiếp theo.
+- `rtl/hopset/channel_hopset_top.v`: nối mapper với hopset manager.
+- `rtl/top/afh_adaptive_top.v`: top-level của toàn bộ phần sau FFT.
+- `rtl/top/afh_full_top.v`: top-level số hoàn chỉnh từ I/Q tới QNN và hopset.
 - `training/generate_jammer_dataset.py`: sinh dataset I/Q AFH5 cân bằng 5 lớp.
 - `training/train_float.py`: train checkpoint float AFH5.
 - `training/quantize_int8.py`: lượng tử checkpoint sang INT8.

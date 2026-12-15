@@ -1,6 +1,6 @@
 # Hopset manager
 
-`rtl/hopset_manager.v` quản lý danh sách kênh nhảy độc lập với QNN và chính
+`rtl/hopset/hopset_manager.v` quản lý danh sách kênh nhảy độc lập với QNN và chính
 sách né từng loại nhiễu. Khối chính sách bên ngoài nạp
 `channel_enable_map_i`; bit `n = 1` nghĩa là kênh `n` được phép sử dụng.
 
