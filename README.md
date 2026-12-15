@@ -1,35 +1,35 @@
-# AFH QNN pipeline bằng Verilog
+# AFH Spectrum Sensing QNN bằng Verilog
 
-Project nhận dữ liệu I/Q, biến phổ FFT thành 256 số INT8 và phân loại trạng thái
-kênh bằng CNN đã lượng tử hóa. Toàn bộ phần sau FFT đã được nối và kiểm tra
-bit-chính-xác với mô hình Python.
+Dự án mô phỏng một pipeline cảm nhận phổ cho hệ thống nhảy tần thích nghi
+(Adaptive Frequency Hopping - AFH). Dữ liệu phổ sau FFT được chuyển thành 256
+feature INT8 để:
 
-## Pipeline hiện tại
+- phân loại trạng thái phổ bằng CNN lượng tử hóa 5 lớp;
+- đánh giá chất lượng 16 kênh và tự động cập nhật hopset.
+
+Khối FFT 256 điểm chưa có trong RTL. Thiết kế hiện nhận trực tiếp từng cặp
+`fft_re_i`, `fft_im_i` từ FFT ngoài hoặc IP FFT của FPGA.
+
+## Kiến trúc hiện tại
 
 ```text
 I/Q ngoài hoặc bộ tạo I/Q
     -> đóng frame 256 mẫu I/Q
-    -> [FFT 256 điểm: CHƯA CÓ TRONG RTL]
+    -> [FFT 256 điểm: chưa có trong repository]
     -> power = Re^2 + Im^2
     -> log = floor(log2(power))
-    -> feature = saturate((log - 16) * 4)       [signed INT8]
-    -> gom 256 feature theo thứ tự tần số
-    -> chuẩn hóa và CNN INT8
-    -> 5 score + class có score lớn nhất
+    -> feature = saturate((log - 16) * 4) [signed INT8]
+    -> một frame gồm 256 feature
+         |-> CNN INT8 -> 5 score -> class 0..4
+         `-> chia 16 kênh -> đánh giá kênh -> hopset -> kênh nhảy tiếp theo
 ```
 
-`iq_frontend_top` tạo luồng đầu vào cho FFT. `afh_qnn_top` nhận đầu ra của FFT và
-thực hiện toàn bộ phần còn lại. Hai module chưa nối trực tiếp vì FFT 256 điểm vẫn
-## Tự động đánh giá kênh và cập nhật hopset
+`iq_frontend_top` chọn I/Q ngoài hoặc bộ tạo thử và tạo luồng đầu vào cho FFT.
+`afh_adaptive_top` nhận đầu ra FFT, sau đó cấp chung luồng feature cho hai nhánh
+QNN và quản lý hopset. Hai phần này chạy song song, không phải QNN xử lý xong rồi
+mới đánh giá kênh.
 
-`rtl/afh_adaptive_top.v` chia 256 feature thành 16 kênh liên tiếp, ước lượng
-nhiễu nền từ bốn kênh yên nhất, loại kênh xấu sau 2 frame và thêm lại sau 3
-frame tốt. Bản đồ này được nối trực tiếp vào `hopset_manager` để sinh kênh nhảy.
-Chi tiết giao diện, ngưỡng và ánh xạ nằm trong `CHANNEL_HOPSET_PIPELINE.md`.
-
-là khối cần triển khai hoặc dùng IP của FPGA.
-
-## Ánh xạ dữ liệu
+## Ánh xạ dữ liệu mặc định
 
 | Bước | Dữ liệu vào | Dữ liệu ra |
 |---|---:|---:|
@@ -37,25 +37,46 @@ là khối cần triển khai hoặc dùng IP của FPGA.
 | FFT ngoài | 256 cặp I/Q | 256 cặp `fft_re,fft_im`, mỗi số 16 bit |
 | Tiền xử lý | một cặp FFT hợp lệ/clock | một feature signed INT8/clock, trễ 3 clock |
 | Bộ gom | 256 feature INT8 | bus 2048 bit; feature 0 ở `frame[7:0]` |
-| QNN | một frame 256 feature | 5 score signed INT8 và một class 0..4 |
+| QNN | một frame 256 feature | 5 score signed INT8 và class 0..4 |
+| Đánh giá kênh | 256 feature | 16 mức kênh và bản đồ enable 16 bit |
+| Hopset manager | bản đồ enable và yêu cầu hop | chỉ số kênh tiếp theo 0..15 |
 
-Năm nhãn:
+Cấu hình RTL và bộ trọng số hiện tại được tạo riêng cho:
 
-| Class | Ý nghĩa |
-|---:|---|
-| 0 | `free`: chỉ có nhiễu nền |
-| 1 | `normal`: giao tiếp bình thường, không jammer |
-| 2 | `tone`: jammer một tần số hẹp |
-| 3 | `sweep`: jammer quét tần số |
-| 4 | `barrage`: jammer phủ một dải tần |
+- `FEATURE_COUNT = 256`;
+- `CHANNEL_COUNT = 16`;
+- `BINS_PER_CHANNEL = 16`;
+- `CLASS_COUNT = 5`;
+- `FC_LANES = 8`.
 
-Tín hiệu giao tiếp giả lập khi train gồm BPSK, QPSK, 16QAM, WiFi/OFDM-like và
-Bluetooth/FHSS-like. Đây là dữ liệu tổng hợp, chưa phải bằng chứng hiệu năng trên
-sóng RF thật.
+Luôn phải bảo đảm
+`FEATURE_COUNT = CHANNEL_COUNT * BINS_PER_CHANNEL`. ROM trọng số hiện cố định
+cho 256 feature và 5 class; không nên đổi `FEATURE_COUNT` hoặc `CLASS_COUNT` nếu
+chưa train lại và xuất lại toàn bộ trọng số.
+
+## Năm nhãn QNN
+
+| Class | Nhãn | Ý nghĩa |
+|---:|---|---|
+| 0 | `free` | chỉ có nhiễu nền |
+| 1 | `normal` | giao tiếp bình thường, không có jammer |
+| 2 | `tone` | jammer một tần số hẹp |
+| 3 | `sweep` | jammer quét tần số |
+| 4 | `barrage` | jammer phủ một dải tần |
+
+Dữ liệu train là dữ liệu tổng hợp. Tín hiệu giao tiếp giả lập gồm BPSK, QPSK,
+16QAM, WiFi/OFDM-like và Bluetooth/FHSS-like. Kết quả trong
+`training/artifacts/afh5_float_vs_int8.json` trên 5.000 mẫu đánh giá tổng hợp:
+
+| Mô hình | Accuracy |
+|---|---:|
+| Float | 93,74% |
+| INT8 | 92,58% |
+
+Hai mô hình đồng ý 96,78% dự đoán; accuracy INT8 thấp hơn 1,16 điểm phần trăm.
+Các con số này chưa chứng minh hiệu năng trên tín hiệu RF thật.
 
 ## CNN INT8 trong RTL
-
-`rtl/qnn_int8_core.v` khớp kiến trúc đã train:
 
 ```text
 256 input
@@ -66,68 +87,86 @@ sóng RF thật.
  -> argmax
 ```
 
-Trọng số/bias nằm trong `rtl/weights/*.mem`. Các hệ số lượng tử hóa Q30 nằm tại
-`rtl/weights/afh5_quant_params.vh`. Đầu vào 256 feature được chuẩn hóa tuần tự để
-không tạo 256 bộ nhân song song trong một nhịp.
+Trọng số và bias nằm trong `rtl/weights/*.mem`. Hệ số lượng tử hóa Q30 nằm tại
+`rtl/weights/afh5_quant_params.vh`.
 
-Lớp fully connected dùng `FC_LANES=8`: tám phép nhân INT8 được cộng mỗi clock.
-Cấu hình này giảm độ trễ QNN từ 53.504 xuống 17.664 clock, nhanh khoảng 3,03 lần,
-trong khi số bộ nhân INT8 hoạt động đồng thời tăng từ khoảng 52 lên 59. Có thể
-đặt `FC_LANES=1` để lấy lại kiến trúc tuần tự cũ.
+Lớp fully connected dùng `FC_LANES=8`, cộng tám phép nhân INT8 mỗi clock. Kết
+quả mô phỏng cho thấy cấu hình này bit-chính-xác với bản một lane và giảm độ trễ
+QNN từ 53.504 xuống 17.664 clock.
 
-| Tầng | Trước tối ưu | `FC_LANES=8` |
+| Tầng | `FC_LANES=1` | `FC_LANES=8` |
 |---|---:|---:|
-| Nạp/chuẩn hóa input | 256 clock | 256 clock |
+| Nạp và chuẩn hóa input | 256 clock | 256 clock |
 | Conv1 | 4.096 clock | 4.096 clock |
 | Conv2 | 8.192 clock | 8.192 clock |
 | Fully connected | 40.960 clock | 5.120 clock |
 | **Tổng QNN** | **53.504 clock** | **17.664 clock** |
 
-Con số 59 bộ nhân INT8 là số đếm từ cấu trúc RTL, chưa phải báo cáo DSP sau
-synthesis. Việc đọc tám trọng số mỗi clock cũng cần được công cụ ánh xạ vào BRAM,
-LUT hoặc các bank ROM phù hợp với FPGA mục tiêu.
+Ở 100 MHz, 17.664 clock tương đương khoảng 176,64 microsecond, chưa tính FFT và
+tạo feature. Đây là độ trễ mô phỏng theo số clock, chưa phải kết quả timing sau
+synthesis. Con số khoảng 59 bộ nhân INT8 cũng chỉ là đếm theo cấu trúc RTL, chưa
+phải số DSP thực tế trên FPGA.
 
-Ở 100 MHz, độ trễ 17.664 clock xấp xỉ 176,64 microsecond, chưa gồm thời gian FFT
-và tạo feature. Core chỉ nhận
-frame mới khi `qnn_busy_o=0`; `afh_qnn_top` bật `dropped_frame_o` nếu upstream gửi
-frame mới khi core đang bận. Muốn xử lý liên tục tốc độ cao cần backpressure,
-buffer nhiều frame hoặc kiến trúc CNN song song hơn.
+Core chỉ nhận frame mới khi `qnn_busy_o=0`. Nếu frame mới đến khi core đang bận,
+`afh_qnn_top` bật `dropped_frame_o`. Muốn nhận liên tục với tốc độ cao hơn cần
+thêm backpressure, buffer nhiều frame hoặc tăng mức song song của CNN.
 
-## File chính
+## Đánh giá kênh và quản lý hopset
+
+`channel_quality_mapper` chia 256 feature theo thứ tự thành 16 kênh, mỗi kênh
+16 feature liên tiếp. Noise floor được ước lượng bằng trung bình của bốn kênh
+yên nhất trong frame.
+
+Với cấu hình mặc định:
+
+- kênh bị loại sau 2 frame xấu liên tiếp;
+- kênh được thêm lại sau 3 frame tốt liên tiếp;
+- `BAD_MARGIN = 12` và `GOOD_MARGIN = 8` đơn vị feature;
+- `hopset_manager` tránh lặp lại kênh cũ khi còn ít nhất hai kênh hợp lệ;
+- hopset được báo degraded nếu còn dưới 4 kênh và báo empty nếu không còn kênh.
+
+Thứ tự FFT bin phải đúng thứ tự tần số mong muốn. Nếu IP FFT xuất bin dạng
+bit-reversed hoặc chưa FFT-shift, cần sắp xếp lại trước khi đưa vào pipeline.
+QNN hiện chỉ xuất nhãn; nhãn chưa được dùng để thay đổi chính sách hopset theo
+từng loại jammer. Chi tiết nằm trong `CHANNEL_HOPSET_PIPELINE.md` và `HOPSET.md`.
+
+## Các file chính
 
 - `rtl/iq_frontend_top.v`: chọn I/Q ngoài hoặc bộ tạo thử, đóng frame 256 mẫu.
-- `rtl/qnn_preprocess_top.v`: power, log2 và affine INT8.
-- `rtl/feature_frame_buffer.v`: gom đúng 256 feature.
+- `rtl/qnn_preprocess_top.v`: tính power, log2 và affine INT8.
+- `rtl/feature_frame_buffer.v`: gom 256 feature thành một frame.
 - `rtl/qnn_int8_core.v`: CNN INT8 và argmax.
-- `rtl/afh_qnn_top.v`: top-level của toàn bộ phần sau FFT.
+- `rtl/afh_qnn_top.v`: pipeline QNN từ đầu ra FFT.
 - `rtl/channel_quality_mapper.v`: đánh giá mức từng kênh và tạo enable map.
-- `rtl/channel_hopset_top.v`: nối mapper với hopset manager ở miền feature.
-- `rtl/afh_adaptive_top.v`: top-level hoàn chỉnh của toàn bộ phần sau FFT.
+- `rtl/hopset_manager.v`: lưu bản đồ kênh và chọn kênh nhảy tiếp theo.
+- `rtl/channel_hopset_top.v`: nối mapper với hopset manager.
+- `rtl/afh_adaptive_top.v`: top-level đầy đủ của toàn bộ phần sau FFT.
 - `training/export_rtl_qnn.py`: xuất trọng số, hệ số và vector test sang RTL.
-- `tb/tb_afh_qnn_top.v`: test tích hợp từ FFT bin tới nhãn QNN.
+- `scripts/run.do`: compile và chạy toàn bộ regression Questa.
 
-## Chạy
+## Chạy mô phỏng
 
-Chạy toàn bộ test tự kiểm tra:
+Yêu cầu Questa/ModelSim. Đường dẫn mặc định tới `vsim` được đặt trong `Makefile`;
+có thể ghi đè bằng biến `VSIM`.
 
 ```bash
-cd /home/lecong1605/VHDL/afh_qnn_project
 make sim
 ```
 
-Mở giao diện sóng của QNN trong Questa:
+Ví dụ dùng một bản Questa khác:
+
+```bash
+make sim VSIM=/duong/dan/toi/vsim
+```
+
+Mở waveform của QNN hoặc nguồn I/Q:
 
 ```bash
 make qnn-gui
-```
-
-Mở giao diện sóng của nguồn I/Q:
-
-```bash
 make gui
 ```
 
-Xuất lại ROM RTL sau khi train/quantize mô hình mới:
+Xuất lại ROM RTL sau khi train và quantize mô hình mới:
 
 ```bash
 training/.venv/bin/python training/export_rtl_qnn.py
@@ -135,17 +174,28 @@ training/.venv/bin/python training/export_rtl_qnn.py
 
 ## Trạng thái kiểm chứng
 
-Questa regression hiện kiểm tra:
+Regression Questa hiện kiểm tra:
 
-- công thức power/log2/INT8 và saturation;
-- bộ gom 8 phần tử cũ và bộ gom mặc định đủ 256 phần tử, kể cả khi `valid` có gap;
-- framing I/Q, stall và đầu vào I/Q ngoài;
-- QNN RTL khớp chính xác class và cả 5 score của Python cho 5 mẫu đại diện;
-- core 1-lane và 8-lane cho kết quả bit-chính-xác như nhau, với 53.504 và 17.664 clock;
-- toàn pipeline sau FFT khớp Python cho đủ 5 class.
-- noise floor tăng đều, loại/phục hồi kênh và hop hợp lệ được kiểm tra tự động;
-- top tự động từ FFT feature tới cập nhật hopset đã được mô phỏng.
+- power, log2, lượng tử INT8 và saturation;
+- gom 256 feature đúng thứ tự, kể cả khi `valid` có khoảng trống;
+- framing I/Q, stall, bộ tạo thử và đầu vào I/Q ngoài;
+- QNN RTL khớp class và cả 5 score với vector do Python xuất cho 5 mẫu đại diện;
+- core một lane và tám lane cho kết quả bit-chính-xác như nhau;
+- pipeline từ FFT bin đến QNN cho đủ 5 class;
+- noise floor thay đổi, loại và phục hồi kênh, map update và hop hợp lệ;
+- kết nối từ FFT feature đến cập nhật hopset trong `afh_adaptive_top`.
 
-Kết quả mô phỏng: tất cả test pass, không có lỗi compile. Project chưa được chạy
-synthesis/place-and-route nên chưa có số LUT/DSP/BRAM, timing thực hoặc xác nhận
-chạy trên board. Khối FFT 256 điểm cũng chưa được triển khai.
+Lần kiểm tra gần nhất bằng `make sim`: toàn bộ 12 testbench pass, compile không
+có lỗi. Cảnh báo Questa duy nhất đến từ tùy chọn debug `+acc` làm tắt một số tối
+ưu mô phỏng.
+
+## Phần chưa hoàn thành hoặc chưa xác minh
+
+- chưa có FFT 256 điểm trong RTL;
+- chưa nối trực tiếp `iq_frontend_top` với một FFT IP và `afh_adaptive_top`;
+- chưa synthesis, place-and-route hoặc kiểm tra timing;
+- chưa có báo cáo LUT, DSP và BRAM;
+- chưa chạy trên FPGA/board thật;
+- chưa đánh giá bằng dataset RF đo thực tế;
+- chưa đồng bộ hop sequence giữa transmitter và receiver ngoài mô phỏng;
+- chưa có chính sách né riêng cho `tone`, `sweep` và `barrage`.
