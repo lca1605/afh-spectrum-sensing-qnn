@@ -22,7 +22,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--parameters", type=Path, default=ROOT / "artifacts/afh5_int8.npz")
     parser.add_argument("--metadata", type=Path, default=ROOT / "artifacts/afh5_int8.json")
-    parser.add_argument("--validation", type=Path, default=ROOT / "data/jammer_synthetic/val.npz")
+    parser.add_argument("--validation", type=Path, default=ROOT / "data/afh5/val.npz")
     parser.add_argument("--output-dir", type=Path, default=ROOT.parent / "rtl/weights")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)

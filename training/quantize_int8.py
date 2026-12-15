@@ -20,10 +20,10 @@ def quantize_bias(bias, input_scale, weight_scale):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--checkpoint", type=Path, default=ROOT / "artifacts/best_float.pt")
-    parser.add_argument("--calibration", type=Path, default=ROOT / "data/calibration.npz")
-    parser.add_argument("--output", type=Path, default=ROOT / "artifacts/cnn_int8.npz")
-    parser.add_argument("--metadata", type=Path, default=ROOT / "artifacts/cnn_int8.json")
+    parser.add_argument("--checkpoint", type=Path, default=ROOT / "artifacts/afh5_float.pt")
+    parser.add_argument("--calibration", type=Path, default=ROOT / "data/afh5/calibration.npz")
+    parser.add_argument("--output", type=Path, default=ROOT / "artifacts/afh5_int8.npz")
+    parser.add_argument("--metadata", type=Path, default=ROOT / "artifacts/afh5_int8.json")
     args = parser.parse_args()
 
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)

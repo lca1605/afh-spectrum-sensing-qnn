@@ -67,7 +67,7 @@ module.
 
 ```bash
 /home/lecong1605/altera/26.3/questa_fse/linux_x86_64/vsim -c \
-  -do "do scripts/run_channel_hopset.do; quit -f"
+  -do "do scripts/run.do; quit -f"
 ```
 
 The tests cover uniform background-noise changes, valid gaps, two-frame

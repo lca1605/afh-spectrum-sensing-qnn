@@ -7,9 +7,9 @@ feature INT8 để:
 - phân loại trạng thái phổ bằng CNN lượng tử hóa 5 lớp;
 - đánh giá chất lượng 16 kênh và tự động cập nhật hopset.
 
-Repository đã có FFT radix-2 fixed-point 256 điểm. `afh_full_top` nối trực tiếp
-đầu vào I/Q, FFT, QNN, đánh giá kênh và hopset; phần điều khiển radio
-nằm ngoài RTL này.
+Repository chỉ duy trì một cấu hình hoạt động: 256 mẫu I/Q, CNN INT8 5 lớp
+và 16 kênh hopset. `afh_full_top` nối trực tiếp đầu vào I/Q, FFT, QNN, đánh
+giá kênh và xuất chỉ số kênh kế tiếp; mạch RF/PLL vật lý nằm ngoài RTL này.
 
 ## Kiến trúc hiện tại
 
@@ -147,6 +147,9 @@ từng loại jammer. Chi tiết nằm trong `CHANNEL_HOPSET_PIPELINE.md` và `H
 - `rtl/channel_hopset_top.v`: nối mapper với hopset manager.
 - `rtl/afh_adaptive_top.v`: top-level của toàn bộ phần sau FFT.
 - `rtl/afh_full_top.v`: top-level số hoàn chỉnh từ I/Q tới QNN và hopset.
+- `training/generate_jammer_dataset.py`: sinh dataset I/Q AFH5 cân bằng 5 lớp.
+- `training/train_float.py`: train checkpoint float AFH5.
+- `training/quantize_int8.py`: lượng tử checkpoint sang INT8.
 - `training/export_rtl_qnn.py`: xuất trọng số, hệ số và vector test sang RTL.
 - `scripts/run.do`: compile và chạy toàn bộ regression Questa.
 
@@ -172,11 +175,18 @@ make qnn-gui
 make gui
 ```
 
-Xuất lại ROM RTL sau khi train và quantize mô hình mới:
+Chạy pipeline ML duy nhất từ tạo dataset đến xuất ROM RTL:
 
 ```bash
+training/.venv/bin/python training/generate_jammer_dataset.py
+training/.venv/bin/python training/train_float.py
+training/.venv/bin/python training/quantize_int8.py
+training/.venv/bin/python training/evaluate_quantized.py
 training/.venv/bin/python training/export_rtl_qnn.py
 ```
+
+Các lệnh dùng chung `training/dataset_config.json`,
+`training/training_config.json`, `training/data/afh5/` và artifact `afh5_*`.
 
 ## Trạng thái kiểm chứng
 

@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path
 import numpy as np
-from generate_iq_dataset import rtl_features
+from feature_extraction import rtl_features
 
 ROOT = Path(__file__).resolve().parent
 LABEL_NAMES = np.array(["free", "normal", "tone", "sweep", "barrage"])
@@ -183,8 +183,8 @@ def make_split(rng, count, config):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=ROOT / "jammer_dataset_config.json")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/jammer_synthetic")
+    parser.add_argument("--config", type=Path, default=ROOT / "dataset_config.json")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/afh5")
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
     args.output_dir.mkdir(parents=True, exist_ok=True)

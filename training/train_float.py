@@ -26,10 +26,10 @@ def evaluate(model, loader, device):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=ROOT / "config.json")
-    parser.add_argument("--train", type=Path, default=ROOT / "data/train.npz")
-    parser.add_argument("--val", type=Path, default=ROOT / "data/val.npz")
-    parser.add_argument("--output", type=Path, default=ROOT / "artifacts/best_float.pt")
+    parser.add_argument("--config", type=Path, default=ROOT / "training_config.json")
+    parser.add_argument("--train", type=Path, default=ROOT / "data/afh5/train.npz")
+    parser.add_argument("--val", type=Path, default=ROOT / "data/afh5/val.npz")
+    parser.add_argument("--output", type=Path, default=ROOT / "artifacts/afh5_float.pt")
     parser.add_argument("--epochs", type=int, default=None)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())

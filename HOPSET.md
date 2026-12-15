@@ -28,7 +28,7 @@ Chạy test cô lập:
 
 ```bash
 /home/lecong1605/altera/26.3/questa_fse/linux_x86_64/vsim -c \
-  -do "do scripts/run_hopset.do; quit -f"
+  -do "do scripts/run.do; quit -f"
 ```
 
 Test kiểm tra reset, bản đồ nhiều kênh, tránh lặp, hopset một kênh, hopset rỗng

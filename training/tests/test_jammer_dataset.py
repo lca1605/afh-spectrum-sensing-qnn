@@ -5,11 +5,11 @@ from pathlib import Path
 import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from generate_iq_dataset import rtl_features
+from feature_extraction import rtl_features
 from generate_jammer_dataset import LABEL_NAMES, MODULATION_NAMES, make_split
 
-config = json.loads((ROOT / "jammer_dataset_config.json").read_text())
-dataset = np.load(ROOT / "data/jammer_synthetic/train.npz")
+config = json.loads((ROOT / "dataset_config.json").read_text())
+dataset = np.load(ROOT / "data/afh5/train.npz")
 count, size = int(config["train_examples"]), int(config["fft_size"])
 assert dataset["iq_i"].shape == (count, size)
 assert dataset["features"].shape == (count, size)

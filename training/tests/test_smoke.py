@@ -8,15 +8,15 @@ import torch
 from afh_cnn.model import SpectrumCNN
 
 def main():
-    model = SpectrumCNN(input_length=8, num_classes=2)
-    batch = torch.randn(4, 8)
+    model = SpectrumCNN(input_length=256, num_classes=5)
+    batch = torch.randn(4, 256)
     logits = model(batch)
-    assert logits.shape == (4, 2)
-    loss = torch.nn.CrossEntropyLoss()(logits, torch.tensor([0, 1, 0, 1]))
+    assert logits.shape == (4, 5)
+    loss = torch.nn.CrossEntropyLoss()(logits, torch.tensor([0, 1, 2, 4]))
     loss.backward()
     assert all(parameter.grad is not None for parameter in model.parameters())
     try:
-        model(torch.randn(4, 7))
+        model(torch.randn(4, 255))
     except ValueError:
         pass
     else:

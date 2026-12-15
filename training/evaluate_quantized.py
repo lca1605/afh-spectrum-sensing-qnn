@@ -57,11 +57,11 @@ def int8_forward(raw_features, parameters, metadata):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--checkpoint", type=Path, default=ROOT / "artifacts/iq_synthetic_float.pt")
-    parser.add_argument("--parameters", type=Path, default=ROOT / "artifacts/iq_synthetic_int8.npz")
-    parser.add_argument("--metadata", type=Path, default=ROOT / "artifacts/iq_synthetic_int8.json")
-    parser.add_argument("--data", type=Path, default=ROOT / "data/iq_synthetic/val.npz")
-    parser.add_argument("--report", type=Path, default=ROOT / "artifacts/float_vs_int8.json")
+    parser.add_argument("--checkpoint", type=Path, default=ROOT / "artifacts/afh5_float.pt")
+    parser.add_argument("--parameters", type=Path, default=ROOT / "artifacts/afh5_int8.npz")
+    parser.add_argument("--metadata", type=Path, default=ROOT / "artifacts/afh5_int8.json")
+    parser.add_argument("--data", type=Path, default=ROOT / "data/afh5/val.npz")
+    parser.add_argument("--report", type=Path, default=ROOT / "artifacts/afh5_float_vs_int8.json")
     args = parser.parse_args()
 
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
