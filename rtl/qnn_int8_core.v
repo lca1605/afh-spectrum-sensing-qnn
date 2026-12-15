@@ -5,7 +5,10 @@
 // 0=free, 1=normal, 2=tone, 3=sweep, 4=barrage.
 module qnn_int8_core #(
     parameter FEATURE_COUNT = 256,
-    parameter CLASS_COUNT = 5
+    parameter CLASS_COUNT = 5,
+    // Number of fully-connected INT8 products accumulated per clock.
+    // Eight lanes cut FC latency by 8x while adding only seven multipliers.
+    parameter FC_LANES = 8
 ) (
     input  wire                                  clk,
     input  wire                                  reset,
@@ -47,7 +50,7 @@ module qnn_int8_core #(
 
     integer conv1_channel, conv1_position;
     integer conv2_channel, conv2_position;
-    integer fc_class, fc_index;
+    integer fc_class, fc_index, fc_lane;
     integer load_index;
     integer k1, input_position1;
     integer channel2, k2, input_position2;
@@ -153,9 +156,14 @@ module qnn_int8_core #(
     end
 
     always @* begin
-        fc_acc_next = fc_acc + multiply_int8(
-            conv2_mem[fc_index], fc_weight_mem[fc_class*FC_INPUTS+fc_index]
-        );
+        fc_acc_next = fc_acc;
+        for (fc_lane = 0; fc_lane < FC_LANES; fc_lane = fc_lane + 1) begin
+            if (fc_index + fc_lane < FC_INPUTS)
+                fc_acc_next = fc_acc_next + multiply_int8(
+                    conv2_mem[fc_index+fc_lane],
+                    fc_weight_mem[fc_class*FC_INPUTS+fc_index+fc_lane]
+                );
+        end
         fc_score_comb = requantize(fc_acc_next, FC_MULT_Q, 1'b0);
     end
 
@@ -244,7 +252,7 @@ module qnn_int8_core #(
                     end
                 end
                 S_FC: begin
-                    if (fc_index == FC_INPUTS-1) begin
+                    if (fc_index + FC_LANES >= FC_INPUTS) begin
                         scores_o[fc_class*8 +: 8] <= fc_score_comb;
                         if ((fc_class == 0) || ($signed(fc_score_comb) > $signed(best_score))) begin
                             best_score <= fc_score_comb;
@@ -265,7 +273,7 @@ module qnn_int8_core #(
                             fc_acc <= $signed(fc_bias_mem[fc_class+1]);
                         end
                     end else begin
-                        fc_index <= fc_index + 1;
+                        fc_index <= fc_index + FC_LANES;
                         fc_acc <= fc_acc_next;
                     end
                 end

@@ -20,6 +20,13 @@ I/Q ngoài hoặc bộ tạo I/Q
 
 `iq_frontend_top` tạo luồng đầu vào cho FFT. `afh_qnn_top` nhận đầu ra của FFT và
 thực hiện toàn bộ phần còn lại. Hai module chưa nối trực tiếp vì FFT 256 điểm vẫn
+## Tự động đánh giá kênh và cập nhật hopset
+
+`rtl/afh_adaptive_top.v` chia 256 feature thành 16 kênh liên tiếp, ước lượng
+nhiễu nền từ bốn kênh yên nhất, loại kênh xấu sau 2 frame và thêm lại sau 3
+frame tốt. Bản đồ này được nối trực tiếp vào `hopset_manager` để sinh kênh nhảy.
+Chi tiết giao diện, ngưỡng và ánh xạ nằm trong `CHANNEL_HOPSET_PIPELINE.md`.
+
 là khối cần triển khai hoặc dùng IP của FPGA.
 
 ## Ánh xạ dữ liệu
@@ -63,8 +70,25 @@ Trọng số/bias nằm trong `rtl/weights/*.mem`. Các hệ số lượng tử 
 `rtl/weights/afh5_quant_params.vh`. Đầu vào 256 feature được chuẩn hóa tuần tự để
 không tạo 256 bộ nhân song song trong một nhịp.
 
-Độ trễ QNN hiện tại là 53.504 clock kể từ khi nhận frame. Ở 100 MHz, con số này
-xấp xỉ 535,04 microsecond, chưa gồm thời gian FFT và tạo feature. Core chỉ nhận
+Lớp fully connected dùng `FC_LANES=8`: tám phép nhân INT8 được cộng mỗi clock.
+Cấu hình này giảm độ trễ QNN từ 53.504 xuống 17.664 clock, nhanh khoảng 3,03 lần,
+trong khi số bộ nhân INT8 hoạt động đồng thời tăng từ khoảng 52 lên 59. Có thể
+đặt `FC_LANES=1` để lấy lại kiến trúc tuần tự cũ.
+
+| Tầng | Trước tối ưu | `FC_LANES=8` |
+|---|---:|---:|
+| Nạp/chuẩn hóa input | 256 clock | 256 clock |
+| Conv1 | 4.096 clock | 4.096 clock |
+| Conv2 | 8.192 clock | 8.192 clock |
+| Fully connected | 40.960 clock | 5.120 clock |
+| **Tổng QNN** | **53.504 clock** | **17.664 clock** |
+
+Con số 59 bộ nhân INT8 là số đếm từ cấu trúc RTL, chưa phải báo cáo DSP sau
+synthesis. Việc đọc tám trọng số mỗi clock cũng cần được công cụ ánh xạ vào BRAM,
+LUT hoặc các bank ROM phù hợp với FPGA mục tiêu.
+
+Ở 100 MHz, độ trễ 17.664 clock xấp xỉ 176,64 microsecond, chưa gồm thời gian FFT
+và tạo feature. Core chỉ nhận
 frame mới khi `qnn_busy_o=0`; `afh_qnn_top` bật `dropped_frame_o` nếu upstream gửi
 frame mới khi core đang bận. Muốn xử lý liên tục tốc độ cao cần backpressure,
 buffer nhiều frame hoặc kiến trúc CNN song song hơn.
@@ -76,6 +100,9 @@ buffer nhiều frame hoặc kiến trúc CNN song song hơn.
 - `rtl/feature_frame_buffer.v`: gom đúng 256 feature.
 - `rtl/qnn_int8_core.v`: CNN INT8 và argmax.
 - `rtl/afh_qnn_top.v`: top-level của toàn bộ phần sau FFT.
+- `rtl/channel_quality_mapper.v`: đánh giá mức từng kênh và tạo enable map.
+- `rtl/channel_hopset_top.v`: nối mapper với hopset manager ở miền feature.
+- `rtl/afh_adaptive_top.v`: top-level hoàn chỉnh của toàn bộ phần sau FFT.
 - `training/export_rtl_qnn.py`: xuất trọng số, hệ số và vector test sang RTL.
 - `tb/tb_afh_qnn_top.v`: test tích hợp từ FFT bin tới nhãn QNN.
 
@@ -114,7 +141,10 @@ Questa regression hiện kiểm tra:
 - bộ gom 8 phần tử cũ và bộ gom mặc định đủ 256 phần tử, kể cả khi `valid` có gap;
 - framing I/Q, stall và đầu vào I/Q ngoài;
 - QNN RTL khớp chính xác class và cả 5 score của Python cho 5 mẫu đại diện;
+- core 1-lane và 8-lane cho kết quả bit-chính-xác như nhau, với 53.504 và 17.664 clock;
 - toàn pipeline sau FFT khớp Python cho đủ 5 class.
+- noise floor tăng đều, loại/phục hồi kênh và hop hợp lệ được kiểm tra tự động;
+- top tự động từ FFT feature tới cập nhật hopset đã được mô phỏng.
 
 Kết quả mô phỏng: tất cả test pass, không có lỗi compile. Project chưa được chạy
 synthesis/place-and-route nên chưa có số LUT/DSP/BRAM, timing thực hoặc xác nhận

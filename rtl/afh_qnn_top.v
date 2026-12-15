@@ -4,7 +4,8 @@
 // An FFT core is still an external block before this module.
 module afh_qnn_top #(
     parameter SAMPLE_WIDTH = 16,
-    parameter FEATURE_COUNT = 256
+    parameter FEATURE_COUNT = 256,
+    parameter QNN_FC_LANES = 8
 ) (
     input  wire                                  clk,
     input  wire                                  reset,
@@ -37,7 +38,8 @@ module afh_qnn_top #(
     );
 
     qnn_int8_core #(
-        .FEATURE_COUNT(FEATURE_COUNT), .CLASS_COUNT(5)
+        .FEATURE_COUNT(FEATURE_COUNT), .CLASS_COUNT(5),
+        .FC_LANES(QNN_FC_LANES)
     ) classifier (
         .clk(clk), .reset(reset),
         .frame_valid_i(frame_valid_o), .frame_i(frame_o),

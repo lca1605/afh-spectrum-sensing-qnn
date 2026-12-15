@@ -53,8 +53,8 @@ module tb_qnn_int8_core;
                     $fatal(1);
                 end
             end
-            if (latency_cycles_o !== 53504) begin
-                $display("FAIL sample %0d: expected 53504 cycles got %0d",
+            if (latency_cycles_o !== 17664) begin
+                $display("FAIL sample %0d: expected 17664 cycles got %0d",
                          test_index, latency_cycles_o);
                 $fatal(1);
             end
