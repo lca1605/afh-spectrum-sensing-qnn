@@ -1,7 +1,7 @@
 # Hopset manager
 
-`rtl/hopset/hopset_manager.v` quản lý danh sách kênh nhảy độc lập với QNN và chính
-sách né từng loại nhiễu. Khối chính sách bên ngoài nạp
+`rtl/hopset/hopset_manager.v` quản lý danh sách kênh nhảy sau khi map đã được
+điều chỉnh bởi QNN policy. Khối chính sách nạp
 `channel_enable_map_i`; bit `n = 1` nghĩa là kênh `n` được phép sử dụng.
 
 ## Giao diện dữ liệu
@@ -21,8 +21,10 @@ Manager tránh lặp kênh liên tiếp khi có ít nhất hai kênh hoạt đ�
 tự bật lại một kênh đã bị tắt chỉ để đạt số lượng tối thiểu. Mặc định có 16
 kênh, tối thiểu 4 kênh và LFSR/seed 16 bit.
 
-Phần chống `tone`, `sweep`, `barrage` hoặc loại nhiễu khác sẽ là một module
-chính sách riêng tạo `channel_enable_map_i`, nên không cần sửa manager.
+`rtl/hopset/hop_policy.v` là module chính sách riêng. Nó giữ nguyên map nền với
+`free/normal`, rồi mở rộng vùng loại quanh các kênh xấu với `tone/sweep/barrage`
+theo bán kính 1/2/3 kênh. `hopset_manager` không cần biết loại nhiễu và vẫn chỉ
+quản lý map cuối cùng, seed và yêu cầu hop.
 
 Chạy test cô lập:
 

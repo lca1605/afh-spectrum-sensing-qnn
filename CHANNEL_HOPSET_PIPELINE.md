@@ -6,7 +6,8 @@ The post-FFT adaptive path is now:
 FFT bins
   -> power/log2/INT8 feature
   -> QNN classifier
-  -> channel_quality_mapper
+  -> channel_quality_mapper (candidate map)
+  -> hop_policy (class-aware map)
   -> channel_enable_map
   -> hopset_manager
   -> hop_channel
@@ -55,13 +56,16 @@ throughput conflict pulses `analysis_overrun_o`.
 ## Main interfaces
 
 - `channel_quality_mapper.v`: features to candidate channel map.
+- `hop_policy.v`: combines the candidate map with the QNN class. `free` and
+  `normal` keep the map; `tone`, `sweep` and `barrage` expand the exclusion
+  radius by 1, 2 and 3 adjacent channels respectively.
 - `channel_hopset_top.v`: mapper plus hopset manager; useful for feature-level
   integration and tests.
 - `afh_adaptive_top.v`: FFT-bin preprocessing, QNN, mapper and hopset manager.
 
-The QNN class does not yet alter the generic channel rule. Jammer-specific
-policies can later sit between the mapper and manager without changing either
-module.
+The mapper's threshold rule remains the baseline. `hop_policy` applies the QNN
+class only after the candidate map and the matching `qnn_done_o` are available,
+so a class from one frame cannot modify another frame's map.
 
 ## Simulation
 

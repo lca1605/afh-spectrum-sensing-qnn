@@ -35,7 +35,10 @@ make sim
 ```
 
 Mọi lệnh đều có mặc định thống nhất cho AFH5. Bước export cập nhật ROM, tham số
-lượng tử và vector kiểm thử trong `rtl/weights/`.
+lượng tử và vector kiểm thử trong `rtl/weights/`. Ngoài feature và FFT tham
+chiếu, exporter còn ghi năm frame `afh5_test_iq_i.mem` và
+`afh5_test_iq_q.mem`; `tb_afh_full_top` phát lại trực tiếp các cặp I/Q này qua
+toàn bộ FFT, QNN, channel mapper và hopset.
 
 ## Kiểm thử Python
 

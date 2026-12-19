@@ -65,6 +65,8 @@ module afh_adaptive_top #(
         .feature_valid_i(feature_valid_o), .feature_i(feature_o),
         .seed_valid_i(seed_valid_i), .seed_i(seed_i),
         .hop_request_i(hop_request_i),
+        .policy_class_valid_i(qnn_done_o),
+        .policy_class_i(class_o), .policy_scores_i(scores_o),
         .map_update_valid_o(map_update_valid_o),
         .candidate_map_o(candidate_map_o),
         .noise_floor_o(noise_floor_o),

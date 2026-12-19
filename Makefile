@@ -6,7 +6,7 @@ sim:
 	$(VSIM) -c -do "do scripts/run.do; quit -f"
 
 gui:
-	$(VSIM) -do scripts/open_gui.do
+	$(VSIM) -gui -do scripts/open_gui.do
 
 qnn-gui:
-	$(VSIM) -do scripts/open_qnn_gui.do
+	$(VSIM) -gui -do scripts/open_qnn_gui.do

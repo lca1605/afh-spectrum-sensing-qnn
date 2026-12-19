@@ -20,6 +20,7 @@ vlog rtl/iq/iq_frontend_top.v
 vlog rtl/fft/fft256_fixed.v
 vlog rtl/hopset/hopset_manager.v
 vlog rtl/hopset/channel_quality_mapper.v
+vlog rtl/hopset/hop_policy.v
 vlog rtl/hopset/channel_hopset_top.v
 vlog rtl/top/afh_adaptive_top.v
 vlog rtl/top/afh_full_top.v
@@ -37,6 +38,7 @@ vlog tb/tb_channel_hopset_top.v
 vlog tb/tb_afh_adaptive_top.v
 vlog tb/tb_fft256_fixed.v
 vlog tb/tb_afh_full_top.v
+vlog tb/tb_hop_policy.v
 
 vsim -voptargs=+acc work.tb_qnn_preprocess
 onfinish stop
@@ -104,6 +106,11 @@ run -all
 quit -sim
 
 vsim -voptargs=+acc work.tb_afh_full_top
+onfinish stop
+run -all
+quit -sim
+
+vsim -voptargs=+acc work.tb_hop_policy
 onfinish stop
 run -all
 quit -sim

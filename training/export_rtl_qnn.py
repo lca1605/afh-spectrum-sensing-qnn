@@ -64,6 +64,8 @@ def main():
             raise RuntimeError(f"no correctly classified validation sample for label {label}")
         selected.append(int(candidates[0]))
     selected = np.array(selected)
+    write_mem(args.output_dir / "afh5_test_iq_i.mem", data["iq_i"][selected], 16)
+    write_mem(args.output_dir / "afh5_test_iq_q.mem", data["iq_q"][selected], 16)
     write_mem(args.output_dir / "afh5_test_features.mem", data["features"][selected], 8)
     write_mem(args.output_dir / "afh5_test_fft_re.mem", data["fft_re"][selected], 16)
     write_mem(args.output_dir / "afh5_test_fft_im.mem", data["fft_im"][selected], 16)

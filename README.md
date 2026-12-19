@@ -22,7 +22,7 @@ I/Q ngoài hoặc bộ tạo I/Q
     -> feature = saturate((log - 16) * 4) [signed INT8]
     -> một frame gồm 256 feature
          |-> CNN INT8 -> 5 score -> class 0..4
-         `-> chia 16 kênh -> đánh giá kênh -> hopset -> kênh nhảy tiếp theo
+         `-> chia 16 kênh -> đánh giá nền -> QNN hop policy -> hopset
 ```
 
 `iq_frontend_top` chọn I/Q ngoài hoặc bộ tạo thử. `fft256_fixed` tính FFT không
@@ -30,7 +30,12 @@ chuẩn hóa giống dataset Python và saturation về INT16. `afh_full_top` n�
 khối
 này với `afh_adaptive_top`, sau đó cấp chung feature cho hai nhánh QNN và
 hopset. Hai phần này chạy song song, không phải QNN xử lý xong rồi
-mới đánh giá kênh.
+mới đánh giá kênh. `channel_quality_mapper` vẫn tạo candidate map bằng
+noise floor, margin và hysteresis. Sau đó `hop_policy` dùng `class_o` của QNN
+để mở rộng vùng loại kênh: `free/normal` giữ nguyên, `tone` loại thêm một
+kênh lân cận, `sweep` thêm hai kênh và `barrage` thêm ba kênh về mỗi phía.
+Map cuối chỉ được chốt khi candidate map và `qnn_done_o` của cùng frame đã
+sẵn sàng.
 
 ## Ánh xạ dữ liệu mặc định
 
@@ -41,7 +46,8 @@ mới đánh giá kênh.
 | Tiền xử lý | một cặp FFT hợp lệ/clock | một feature signed INT8/clock, trễ 3 clock |
 | Bộ gom | 256 feature INT8 | bus 2048 bit; feature 0 ở `frame[7:0]` |
 | QNN | một frame 256 feature | 5 score signed INT8 và class 0..4 |
-| Đánh giá kênh | 256 feature | 16 mức kênh và bản đồ enable 16 bit |
+| Đánh giá kênh | 256 feature | 16 mức kênh và candidate map 16 bit |
+| QNN hop policy | candidate map + class QNN | final map 16 bit theo loại nhiễu |
 | Hopset manager | bản đồ enable và yêu cầu hop | chỉ số kênh tiếp theo 0..15 |
 
 Cấu hình RTL và bộ trọng số hiện tại được tạo riêng cho:
@@ -131,8 +137,9 @@ Với cấu hình mặc định:
 
 Thứ tự FFT bin phải đúng thứ tự tần số mong muốn. Nếu IP FFT xuất bin dạng
 bit-reversed hoặc chưa FFT-shift, cần sắp xếp lại trước khi đưa vào pipeline.
-QNN hiện chỉ xuất nhãn; nhãn chưa được dùng để thay đổi chính sách hopset theo
-từng loại jammer. Chi tiết nằm trong `CHANNEL_HOPSET_PIPELINE.md` và `HOPSET.md`.
+Sau khi mapper hoàn tất, `hop_policy` dùng nhãn QNN để thay đổi vùng loại kênh
+theo từng loại jammer. Chi tiết nằm trong `CHANNEL_HOPSET_PIPELINE.md` và
+`HOPSET.md`.
 
 ## Các file chính
 
@@ -143,6 +150,7 @@ từng loại jammer. Chi tiết nằm trong `CHANNEL_HOPSET_PIPELINE.md` và `H
 - `rtl/qnn/qnn_int8_core.v`: CNN INT8 và argmax.
 - `rtl/top/afh_qnn_top.v`: pipeline QNN từ đầu ra FFT.
 - `rtl/hopset/channel_quality_mapper.v`: đánh giá mức từng kênh và tạo enable map.
+- `rtl/hopset/hop_policy.v`: kết hợp candidate map với class QNN để điều chỉnh vùng loại kênh.
 - `rtl/hopset/hopset_manager.v`: lưu bản đồ kênh và chọn kênh nhảy tiếp theo.
 - `rtl/hopset/channel_hopset_top.v`: nối mapper với hopset manager.
 - `rtl/top/afh_adaptive_top.v`: top-level của toàn bộ phần sau FFT.
@@ -197,10 +205,15 @@ Regression Questa hiện kiểm tra:
 - framing I/Q, stall, bộ tạo thử và đầu vào I/Q ngoài;
 - FFT 256 điểm đúng gain/thứ tự cho DC và complex tone;
 - backpressure và pipeline end-to-end từ I/Q tới QNN/hopset;
+- full-top phát lại 5 frame I/Q signed 16 bit từ validation dataset, gồm đủ
+  `free`, `normal`, `tone`, `sweep`, `barrage`; mỗi frame có I và Q biến thiên,
+  256 FFT bin, class tham chiếu và một hop hợp lệ;
 - QNN RTL khớp class và cả 5 score với vector do Python xuất cho 5 mẫu đại diện;
 - core một lane và tám lane cho kết quả bit-chính-xác như nhau;
 - pipeline từ FFT bin đến QNN cho đủ 5 class;
 - noise floor thay đổi, loại và phục hồi kênh, map update và hop hợp lệ;
+- QNN class policy mở rộng vùng loại cho `tone`, `sweep`, `barrage` và giữ
+  nguyên map cho `free/normal`;
 - kết nối từ FFT feature đến cập nhật hopset trong `afh_adaptive_top`.
 
 Lần kiểm tra gần nhất bằng `make sim`: toàn bộ 14 testbench pass, compile không

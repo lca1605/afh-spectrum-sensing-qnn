@@ -19,6 +19,9 @@ module channel_hopset_top #(
     input  wire                                      seed_valid_i,
     input  wire [15:0]                               seed_i,
     input  wire                                      hop_request_i,
+    input  wire                                      policy_class_valid_i,
+    input  wire [2:0]                                policy_class_i,
+    input  wire [39:0]                               policy_scores_i,
     output wire                                      map_update_valid_o,
     output wire [CHANNEL_COUNT-1:0]                  candidate_map_o,
     output wire signed [FEATURE_WIDTH-1:0]           noise_floor_o,
@@ -49,6 +52,18 @@ module channel_hopset_top #(
         .analysis_overrun_o(analysis_overrun_o)
     );
 
+    wire [CHANNEL_COUNT-1:0] policy_map;
+    wire policy_map_valid;
+
+    hop_policy #(.CHANNEL_COUNT(CHANNEL_COUNT)) policy (
+        .clk(clk), .reset(reset),
+        .map_valid_i(map_update_valid_o),
+        .candidate_map_i(candidate_map_o),
+        .class_valid_i(policy_class_valid_i),
+        .class_i(policy_class_i), .scores_i(policy_scores_i),
+        .map_valid_o(policy_map_valid), .final_map_o(policy_map)
+    );
+
     // Chốt candidate map và phục vụ các yêu cầu chọn kênh.
     hopset_manager #(
         .CHANNEL_COUNT(CHANNEL_COUNT),
@@ -57,8 +72,8 @@ module channel_hopset_top #(
         .LFSR_WIDTH(16)
     ) hopset (
         .clk(clk), .reset(reset),
-        .map_valid_i(map_update_valid_o),
-        .channel_enable_map_i(candidate_map_o),
+        .map_valid_i(policy_map_valid),
+        .channel_enable_map_i(policy_map),
         .seed_valid_i(seed_valid_i), .seed_i(seed_i),
         .hop_request_i(hop_request_i),
         .hop_valid_o(hop_valid_o), .hop_channel_o(hop_channel_o),
